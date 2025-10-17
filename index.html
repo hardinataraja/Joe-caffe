@@ -6,13 +6,14 @@
 <title>Joe Caffe ☕</title>
 <meta name="theme-color" content="#b1742a">
 <style>
-body {margin:0;font-family:'Poppins',sans-serif;background:linear-gradient(135deg,#f2d7b5,#c68c53);color:#3e2c1c;}
+body {margin:0;font-family:'Poppins',sans-serif;background:linear-gradient(135deg,#f2d7b5,#c68c53);color:#3e2c1c;overflow-x:hidden;}
 header {background-image:url('https://images.unsplash.com/photo-1509042239860-f550ce710b93');background-size:cover;background-position:center;color:white;text-align:center;padding:100px 20px;text-shadow:0 2px 8px rgba(0,0,0,0.5);}
 header h1{font-size:2.5em;margin:0;}header p{font-size:1.1em;margin-top:10px;}
 .tabs{display:flex;justify-content:center;background:#8b5e34;}
 .tabs button{flex:1;padding:15px;background:none;color:#fff;border:none;cursor:pointer;font-weight:bold;transition:background 0.3s;}
 .tabs button.active{background:#b1742a;}
-.products{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;padding:30px;max-width:900px;margin:auto;}
+.products{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;padding:30px;max-width:900px;margin:auto;opacity:1;transition:opacity 0.4s ease;}
+.products.fadeOut{opacity:0;}
 .card{background:#fff9f2;border-radius:20px;box-shadow:0 4px 10px rgba(0,0,0,0.1);text-align:center;padding:15px;transition:transform 0.3s;}
 .card:hover{transform:translateY(-5px);}
 .card img{width:100%;height:180px;object-fit:cover;border-radius:15px;}
@@ -115,8 +116,9 @@ async function loadMenu(){
   const data = { makanan: [], minuman: [] };
   snap.forEach(doc => {
     const p = doc.data();
-    if(p.category === "makanan") data.makanan.push(p);
-    else data.minuman.push(p);
+    const kategori = (p.category || "").toLowerCase();
+    if(kategori === "makanan") data.makanan.push(p);
+    else if(kategori === "minuman") data.minuman.push(p);
   });
   allProducts = data;
   renderProducts();
@@ -151,8 +153,17 @@ window.renderProducts = renderProducts;
 function showTab(tab){
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));
   document.querySelector(`.tabs button[onclick="showTab('${tab}')"]`).classList.add('active');
-  document.querySelectorAll('.products').forEach(p=>p.style.display='none');
-  document.getElementById(tab).style.display='grid';
+
+  document.querySelectorAll('.products').forEach(p=>{
+    p.classList.add('fadeOut');
+    setTimeout(()=>p.style.display='none',200);
+  });
+
+  const selected = document.getElementById(tab);
+  setTimeout(()=>{
+    selected.style.display='grid';
+    selected.classList.remove('fadeOut');
+  },250);
 }
 window.showTab = showTab;
 
