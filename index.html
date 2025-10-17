@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Joe Caffe ☕</title>
+<meta name="theme-color" content="#b1742a">
+<style>
+body {margin:0;font-family:'Poppins',sans-serif;background:linear-gradient(135deg,#f2d7b5,#c68c53);color:#3e2c1c;}
+header {background-image:url('https://images.unsplash.com/photo-1509042239860-f550ce710b93');background-size:cover;background-position:center;color:white;text-align:center;padding:100px 20px;text-shadow:0 2px 8px rgba(0,0,0,0.5);}
+header h1{font-size:2.5em;margin:0;}header p{font-size:1.1em;margin-top:10px;}
+.tabs{display:flex;justify-content:center;background:#8b5e34;}
+.tabs button{flex:1;padding:15px;background:none;color:#fff;border:none;cursor:pointer;font-weight:bold;transition:background 0.3s;}
+.tabs button.active{background:#b1742a;}
+.products{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;padding:30px;max-width:900px;margin:auto;}
+.card{background:#fff9f2;border-radius:20px;box-shadow:0 4px 10px rgba(0,0,0,0.1);text-align:center;padding:15px;transition:transform 0.3s;}
+.card:hover{transform:translateY(-5px);}
+.card img{width:100%;height:180px;object-fit:cover;border-radius:15px;}
+.qty-control{display:flex;justify-content:center;align-items:center;margin-top:8px;}
+.qty-control button{background:#b1742a;color:white;border:none;border-radius:10px;font-size:18px;width:30px;height:30px;cursor:pointer;}
+.qty-control span{margin:0 10px;font-weight:bold;}
+.cart-icon{position:fixed;top:20px;right:20px;background:#b1742a;color:#fff;border-radius:50%;padding:12px;font-size:26px;cursor:pointer;box-shadow:0 4px 10px rgba(0,0,0,0.2);}
+.badge{position:fixed;top:15px;right:15px;background:#ff4d4d;color:white;border-radius:50%;padding:4px 8px;font-size:12px;font-weight:bold;}
+.modal{display:none;position:fixed;left:0;top:0;width:100%;height:100%;background:rgba(0,0,0,0.6);justify-content:center;align-items:center;z-index:10;}
+.modal-content{background:linear-gradient(135deg,#fff3e0,#f2c48d);border-radius:20px;padding:20px;width:90%;max-width:400px;color:#4e342e;}
+.modal-content h2{text-align:center;margin-bottom:10px;}
+.modal-content input,.modal-content select{width:100%;padding:10px;border-radius:10px;border:none;margin:8px 0;}
+.modal-content button{width:100%;background:#b1742a;color:white;border:none;border-radius:20px;padding:12px;font-weight:bold;margin-top:10px;cursor:pointer;}
+#qrisWrapper{text-align:center;display:none;}
+#qrisWrapper img{width:200px;border-radius:10px;}
+footer{text-align:center;background:#8b5e34;color:white;padding:10px;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Joe Caffe</h1>
+  <p>Tempat Ngopi & Makan Santai Favorit Anda ☕🍰</p>
+</header>
+
+<div class="tabs">
+  <button class="active" onclick="showTab('makanan')">🍽️ Makanan</button>
+  <button onclick="showTab('minuman')">🥤 Minuman</button>
+</div>
+
+<div id="makanan" class="products"></div>
+<div id="minuman" class="products" style="display:none;"></div>
+
+<div class="cart-icon" id="cartIcon">🛒</div>
+<span class="badge" id="cartCount">0</span>
+
+<!-- Modal Checkout -->
+<div class="modal" id="checkoutModal">
+  <div class="modal-content">
+    <h2>Checkout Pesanan</h2>
+    <div id="orderDetails"></div>
+    <input type="text" id="noMeja" placeholder="Nomor Meja">
+    <label>Metode Pembayaran</label>
+    <select id="payment">
+      <option value="kasir">Bayar di Kasir</option>
+      <option value="qris">Bayar via QRIS</option>
+    </select>
+    <div id="qrisWrapper">
+      <p>Scan QRIS untuk melakukan pembayaran:</p>
+      <img src="https://bdudnutyshaqxhorsgdk.supabase.co/storage/v1/object/public/upload/1760663893492_1000086338.png" alt="QRIS">
+    </div>
+    <button onclick="checkoutOrder()">Kirim Pesanan</button>
+    <button style="background:#666;" onclick="closeModal()">Tutup</button>
+  </div>
+</div>
+
+<!-- Modal Cek Status -->
+<div class="modal" id="statusModal">
+  <div class="modal-content">
+    <h2>Status Pesanan</h2>
+    <input type="text" id="cekMeja" placeholder="Masukkan Nomor Meja">
+    <button onclick="lihatStatus()">Lihat Status</button>
+    <div id="statusResult" style="margin-top:10px;"></div>
+    <button style="background:#666;" onclick="closeStatusModal()">Tutup</button>
+  </div>
+</div>
+
+<footer>
+  © 2025 Joe Caffe — Cozy Taste, Good Vibes ☕ <br>
+  <button onclick="openStatusModal()" style="margin-top:8px;background:#b1742a;color:white;border:none;padding:8px 20px;border-radius:20px;cursor:pointer;">🔍 Cek Status Pesanan</button>
+</footer>
+
+<!-- 🔥 FIREBASE -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { 
+  getFirestore, collection, getDocs, addDoc, query, where, onSnapshot 
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyASeiNUzLV5RWhX0tm3QADrPe05oDb5ylA",
+  authDomain: "joe-caffe.firebaseapp.com",
+  databaseURL: "https://joe-caffe-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "joe-caffe",
+  storageBucket: "joe-caffe.firebasestorage.app",
+  messagingSenderId: "414539964141",
+  appId: "1:414539964141:web:7ef86c17054346766e76e4",
+  measurementId: "G-VVWXMQQ6E9"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+let allProducts = { makanan: [], minuman: [] };
+let cart = [];
+
+// === Ambil Menu dari Firestore ===
+async function loadMenu(){
+  const snap = await getDocs(collection(db,"menu"));
+  const data = { makanan: [], minuman: [] };
+  snap.forEach(doc => {
+    const p = doc.data();
+    if(p.category === "makanan") data.makanan.push(p);
+    else data.minuman.push(p);
+  });
+  allProducts = data;
+  renderProducts();
+}
+loadMenu();
+
+// === Render Produk ===
+function renderProducts(){
+  ['makanan','minuman'].forEach(type=>{
+    const list = allProducts[type];
+    const container = document.getElementById(type);
+    container.innerHTML = list.map((p,i)=>{
+      const found = cart.find(c=>c.name===p.name);
+      const qty = found ? found.qty : 0;
+      return `
+      <div class="card">
+        <img src="${p.img}" alt="${p.name}">
+        <h3>${p.name}</h3>
+        <p>Rp${p.price.toLocaleString()}</p>
+        <div class="qty-control">
+          <button onclick="changeQty('${type}',${i},-1)">−</button>
+          <span>${qty}</span>
+          <button onclick="changeQty('${type}',${i},1)">+</button>
+        </div>
+      </div>`;
+    }).join('');
+  });
+}
+window.renderProducts = renderProducts;
+
+// === Tab Menu ===
+function showTab(tab){
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));
+  document.querySelector(`.tabs button[onclick="showTab('${tab}')"]`).classList.add('active');
+  document.querySelectorAll('.products').forEach(p=>p.style.display='none');
+  document.getElementById(tab).style.display='grid';
+}
+window.showTab = showTab;
+
+// === Tambah / Kurang Qty ===
+function changeQty(type,index,n){
+  const p = allProducts[type][index];
+  const item = cart.find(i=>i.name===p.name);
+  if(item){ item.qty += n; if(item.qty<=0) cart = cart.filter(i=>i.name!==p.name);}
+  else if(n>0){ cart.push({...p,qty:1}); }
+  updateCartCount();
+  renderProducts();
+}
+window.changeQty = changeQty;
+
+function updateCartCount(){
+  document.getElementById("cartCount").textContent = cart.reduce((a,b)=>a+b.qty,0);
+}
+
+// === Checkout Modal ===
+document.getElementById("cartIcon").onclick = ()=>{
+  if(cart.length===0) return alert("Keranjang masih kosong!");
+  let detail="", total=0;
+  cart.forEach(i=>{ detail+=`${i.name} x${i.qty} - Rp${(i.price*i.qty).toLocaleString()}<br>`; total+=i.price*i.qty; });
+  detail += `<br><strong>Total: Rp${total.toLocaleString()}</strong>`;
+  document.getElementById("orderDetails").innerHTML = detail;
+  document.getElementById("checkoutModal").style.display="flex";
+  toggleQris();
+};
+window.closeModal = ()=>document.getElementById("checkoutModal").style.display="none";
+document.getElementById("payment").addEventListener("change",toggleQris);
+function toggleQris(){
+  const v=document.getElementById("payment").value;
+  document.getElementById("qrisWrapper").style.display=(v==="qris")?"block":"none";
+}
+
+// === Kirim Pesanan ke Firestore ===
+async function checkoutOrder(){
+  const meja=document.getElementById("noMeja").value;
+  const payment=document.getElementById("payment").value;
+  if(!meja) return alert("Isi nomor meja!");
+  if(cart.length===0) return alert("Keranjang kosong!");
+  const order = {
+    meja,
+    payment,
+    status:"menunggu",
+    items:cart.map(c=>({name:c.name,price:c.price,qty:c.qty})),
+    createdAt:new Date()
+  };
+  try{
+    await addDoc(collection(db,"orders"),order);
+    alert(`Pesanan meja ${meja} dikirim!`);
+    cart=[]; updateCartCount(); renderProducts();
+    closeModal();
+  }catch(e){
+    console.error(e);
+    alert("Gagal mengirim pesanan. Coba lagi.");
+  }
+}
+window.checkoutOrder = checkoutOrder;
+
+// === Modal Status ===
+window.openStatusModal = ()=>document.getElementById("statusModal").style.display="flex";
+window.closeStatusModal = ()=>document.getElementById("statusModal").style.display="none";
+
+let unsubStatus=null;
+window.lihatStatus = ()=>{
+  const meja=document.getElementById("cekMeja").value.trim();
+  const result=document.getElementById("statusResult");
+  if(!meja) return alert("Masukkan nomor meja dulu!");
+  result.innerHTML="⏳ Memuat pesanan...";
+
+  if(unsubStatus) unsubStatus();
+  const q=query(collection(db,"orders"), where("meja","==",meja));
+  unsubStatus=onSnapshot(q,(snapshot)=>{
+    if(snapshot.empty){
+      result.innerHTML="🚫 Tidak ada pesanan aktif untuk meja ini.";
+      return;
+    }
+    let html="";
+    snapshot.forEach(doc=>{
+      const o=doc.data();
+      const total=o.items?.reduce((a,b)=>a+(b.price*b.qty),0)||0;
+      html+=`
+      <div style="background:white;padding:10px;margin-bottom:10px;border-radius:10px;box-shadow:0 2px 5px rgba(0,0,0,0.1);">
+        <strong>Pesanan:</strong> ${o.items.map(i=>`${i.name} x${i.qty}`).join(", ")}<br>
+        <strong>Total:</strong> Rp${total.toLocaleString()}<br>
+        <strong>Status:</strong> 
+          <span style="color:${o.status==='selesai'?'green':o.status==='diproses'?'orange':'brown'}">
+            ${o.status.toUpperCase()}
+          </span><br>
+        <small>Pembayaran: ${o.payment}</small>
+      </div>`;
+    });
+    result.innerHTML=html;
+  });
+};
+</script>
+</body>
+</html>
